@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الجملة | EHHR.eg</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="amazon-body">
+  <div id="amazonHeader"></div>
+
+  <main class="wholesale-page">
+    <div class="wholesale-hero">
+      <div class="wholesale-hero-content">
+        <span class="wholesale-badge">📦 EHHR Wholesale</span>
+        <h1>شراء بالجملة — أسعار خاصة للتجار</h1>
+        <p>خصم يصل إلى 20% · حد أدنى 5 قطع · شحن مجاني فوق 3,000 ج.م</p>
+        <div class="wholesale-hero-actions" id="heroActions"></div>
+      </div>
+    </div>
+
+    <!-- طلب اشتراك -->
+    <section class="wholesale-apply" id="applySection">
+      <div class="wholesale-apply-box">
+        <h2>📝 اطلب الدخول لقسم الجملة</h2>
+        <p>أي حد عايز يشتري جملة — املأ الطلب وهنراجع ونبعتلك بيانات الدخول</p>
+
+        <form id="wholesaleForm" class="wholesale-form-grid">
+          <div class="login-error" id="applyError"></div>
+          <div class="form-group">
+            <label>الاسم الكامل *</label>
+            <input type="text" id="wsName" required placeholder="اسمك">
+          </div>
+          <div class="form-group">
+            <label>اسم المحل / الشركة *</label>
+            <input type="text" id="wsBusiness" required placeholder="مثال: محل الأمل">
+          </div>
+          <div class="form-group">
+            <label>رقم الهاتف *</label>
+            <input type="tel" id="wsPhone" required placeholder="01xxxxxxxxx">
+          </div>
+          <div class="form-group">
+            <label>البريد الإلكتروني</label>
+            <input type="email" id="wsEmail" placeholder="example@gmail.com">
+          </div>
+          <div class="form-group full-width">
+            <label>عنوان المحل</label>
+            <input type="text" id="wsAddress" placeholder="العنوان الكامل">
+          </div>
+          <div class="form-group full-width">
+            <label>رسالتك *</label>
+            <textarea id="wsMessage" rows="3" required placeholder="نوع المنتجات اللي محتاجها، كميات تقريبية..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-amazon-cart full-width">إرسال طلب الجملة</button>
+        </form>
+
+        <div id="applySuccess" class="wholesale-success" style="display:none">
+          <div style="font-size:3rem">✅</div>
+          <h3>تم إرسال طلبك بنجاح!</h3>
+          <p>هنراجع طلبك ونبعتلك <strong>اسم المستخدم وكلمة المرور</strong> على رقم <span id="confirmWsPhone"></span></p>
+          <p style="color:#565959;font-size:0.85rem;margin-top:10px">بعد الموافقة، سجّل دخول من تبويب «جملة» في صفحة الدخول</p>
+        </div>
+      </div>
+
+      <div class="wholesale-steps">
+        <h3>خطوات الانضمام</h3>
+        <div class="step-item"><span>1</span><div><strong>أرسل الطلب</strong><p>املأ النموذج ببياناتك</p></div></div>
+        <div class="step-item"><span>2</span><div><strong>مراجعة الطلب</strong><p>فريق EHHR يراجع خلال 24 ساعة</p></div></div>
+        <div class="step-item"><span>3</span><div><strong>استلم بيانات الدخول</strong><p>username + password على تلفونك</p></div></div>
+        <div class="step-item"><span>4</span><div><strong>اشتري بالجملة</strong><p>ادخل واشتري بأسعار الجملة</p></div></div>
+      </div>
+    </section>
+
+    <!-- منتجات الجملة (للمعتمدين فقط) -->
+    <section class="wholesale-shop" id="shopSection" style="display:none">
+      <div class="wholesale-shop-header">
+        <h2>🛒 منتجات الجملة</h2>
+        <p>مرحباً <strong id="wsUserName"></strong> · الحد الأدنى <strong>5 قطع</strong> لكل منتج</p>
+        <a href="cart.html" class="btn btn-amazon-cart" style="width:auto;padding:8px 24px">سلة الجملة 🛒</a>
+      </div>
+      <div class="amazon-products-grid" id="wholesaleGrid"></div>
+    </section>
+  </main>
+
+  <div id="amazonFooter"></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/amazon-ui.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      injectAmazonLayout("wholesale");
+      initAmazonHeader();
+      renderHeroActions();
+      checkWholesaleAccess();
+
+      document.getElementById("wholesaleForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const data = {
+          name: document.getElementById("wsName").value.trim(),
+          businessName: document.getElementById("wsBusiness").value.trim(),
+          phone: document.getElementById("wsPhone").value.trim(),
+          email: document.getElementById("wsEmail").value.trim(),
+          address: document.getElementById("wsAddress").value.trim(),
+          message: document.getElementById("wsMessage").value.trim()
+        };
+        const result = submitWholesaleRequest(data);
+        const err = document.getElementById("applyError");
+        if (!result.ok) {
+          err.textContent = result.error === "pending"
+            ? "❌ عندك طلب قيد المراجعة بالفعل"
+            : result.error === "approved"
+              ? "✅ حسابك معتمد — سجّل دخول من تبويب جملة"
+              : "❌ حدث خطأ";
+          err.classList.add("show");
+          return;
+        }
+        document.getElementById("wholesaleForm").style.display = "none";
+        document.getElementById("applySuccess").style.display = "block";
+        document.getElementById("confirmWsPhone").textContent = data.phone;
+      });
+    });
+
+    function renderHeroActions() {
+      const session = getSession();
+      const el = document.getElementById("heroActions");
+      if (session?.role === "wholesale") {
+        el.innerHTML = `<span class="wholesale-status approved">✅ حساب جملة نشط</span>`;
+      } else {
+        el.innerHTML = `
+          <a href="login.html?type=wholesale" class="btn btn-amazon-cart">دخول الجملة</a>
+          <a href="#applySection" class="btn btn-amazon-secondary" style="margin-right:10px">اطلب اشتراك</a>`;
+      }
+    }
+
+    function checkWholesaleAccess() {
+      const session = getSession();
+      if (session?.role !== "wholesale") return;
+
+      document.getElementById("applySection").style.display = "none";
+      document.getElementById("shopSection").style.display = "block";
+      document.getElementById("wsUserName").textContent = session.businessName || session.name;
+      renderWholesaleProducts();
+    }
+
+    function renderWholesaleProducts() {
+      const grid = document.getElementById("wholesaleGrid");
+      grid.innerHTML = PRODUCTS.map(p => {
+        const wsPrice = getWholesalePrice(p);
+        const save = Math.round((1 - wsPrice / p.price) * 100);
+        return `
+          <div class="amazon-product wholesale-product-card">
+            <div class="amazon-product-img">
+              <span class="amazon-deal-badge wholesale-tag">جملة -${save}%</span>
+              ${productImageHtml(p, "amazon-product-real-img", "card")}
+            </div>
+            <div class="amazon-product-body">
+              <h3 class="amazon-product-title">${p.nameAr}</h3>
+              <div class="wholesale-prices">
+                <div class="amazon-product-price-row">
+                  <span class="amazon-price-symbol">ج.م</span>
+                  <span class="amazon-price-whole">${wsPrice.toLocaleString("ar-EG")}</span>
+                  <span class="wholesale-unit">/ قطعة</span>
+                </div>
+                <div class="amazon-list-price">سعر التجزئة: <s>${formatPrice(p.price)}</s></div>
+              </div>
+              <div class="amazon-delivery">حد أدنى <strong>${WHOLESALE_MIN_QTY} قطع</strong></div>
+              <div class="wholesale-qty-row">
+                <label>الكمية:</label>
+                <input type="number" id="qty-${p.id}" value="${WHOLESALE_MIN_QTY}" min="${WHOLESALE_MIN_QTY}" max="${p.stock}">
+              </div>
+              <button class="btn btn-amazon-cart" onclick="addWholesale(${p.id})" ${p.stock < WHOLESALE_MIN_QTY ? "disabled" : ""}>
+                أضف للجملة
+              </button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function addWholesale(productId) {
+      const product = PRODUCTS.find(p => p.id === productId);
+      const qty = parseInt(document.getElementById("qty-" + productId).value, 10) || WHOLESALE_MIN_QTY;
+      if (qty < WHOLESALE_MIN_QTY) {
+        showToast(`الحد الأدنى ${WHOLESALE_MIN_QTY} قطع`, false);
+        return;
+      }
+      addToCart(product, qty, { wholesale: true });
+      updateCartCount();
+      showToast(`تمت إضافة ${qty} × "${product.nameAr}" بسعر الجملة`, true);
+    }
+
+    function showToast(msg, ok = true) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = "toast show" + (ok ? " success" : "");
+      setTimeout(() => t.classList.remove("show"), 3000);
+    }
+  </script>
+</body>
+</html>

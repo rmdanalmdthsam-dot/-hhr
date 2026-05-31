@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>سلة التسوق | EHHR.eg</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="amazon-body">
+  <div id="amazonHeader"></div>
+
+  <div class="amazon-cart-page" id="mainContent"></div>
+
+  <div id="amazonFooter"></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/amazon-ui.js"></script>
+  <script>
+    const PRODUCT_EMOJIS = {
+      electronics: "📱", home: "🏠", fashion: "👔", beauty: "💄",
+      sports: "⚽", books: "📚", food: "🛒", toys: "🎮"
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+      injectAmazonLayout("cart");
+      initAmazonHeader();
+      const session = requireAuth(["customer", "wholesale"]);
+      if (!session) return;
+      renderCart(session);
+    });
+
+    function renderCart(session) {
+      const main = document.getElementById("mainContent");
+      const cart = getCart();
+
+      if (cart.length === 0) {
+        main.innerHTML = `
+          <div class="empty-cart">
+            <div class="empty-cart-icon">🛒</div>
+            <h2>سلة التسوق فارغة</h2>
+            <p style="color:#565959;margin:12px 0 20px">مرحباً ${session.name.split(" ")[0]}، سلة التسوق فارغة</p>
+            <a href="index.html" class="btn btn-amazon-cart" style="width:auto;padding:10px 40px;border-radius:20px">تسوق على EHHR.eg</a>
+          </div>`;
+        return;
+      }
+
+      const subtotal = getCartTotal();
+      const shipping = session.role === "wholesale"
+        ? (subtotal >= 3000 ? 0 : 99)
+        : (subtotal >= 500 ? 0 : 49);
+      const total = subtotal + shipping;
+      const qty = cart.reduce((s, i) => s + i.quantity, 0);
+
+      main.innerHTML = `
+        <h1 class="amazon-cart-title">${session.role === "wholesale" ? "📦 سلة الجملة" : "سلة التسوق"}</h1>
+        ${session.role === "wholesale" ? `<p style="color:#067d62;margin-bottom:14px">✓ أسعار الجملة · حد أدنى 5 قطع · شحن مجاني فوق 3,000 ج.م</p>` : ""}
+        <div class="amazon-cart-layout">
+          <div class="amazon-cart-main">
+            <p style="font-size:0.88rem;color:#007185;margin-bottom:16px">السعر (${qty} منتج): <strong style="color:#b12704">${formatPrice(subtotal)}</strong></p>
+            ${cart.map(item => renderCartItem(item)).join("")}
+          </div>
+          <div class="amazon-cart-sidebar">
+            <p class="subtotal-label">المجموع الفرعي (${qty} منتج): ${formatPrice(subtotal)}</p>
+            ${session.role === "wholesale"
+              ? (subtotal < 3000 ? `<p style="font-size:0.82rem;color:#067d62;margin-bottom:10px">أضف ${formatPrice(3000-subtotal)} للشحن المجاني</p>` : `<p style="font-size:0.82rem;color:#067d62;margin-bottom:10px">✓ شحن مجاني للجملة</p>`)
+              : (subtotal < 500 ? `<p style="font-size:0.82rem;color:#067d62;margin-bottom:10px">أضف ${formatPrice(500-subtotal)} للشحن المجاني</p>` : `<p style="font-size:0.82rem;color:#067d62;margin-bottom:10px">✓ شحن مجاني Prime</p>`)}
+            <div class="form-group">
+              <label>عنوان التوصيل</label>
+              <textarea id="shippingAddress" rows="2">${session.address}</textarea>
+            </div>
+            <div class="form-group">
+              <label>طريقة الدفع</label>
+              <select id="paymentMethod">
+                <option value="cash_on_delivery">الدفع عند الاستلام</option>
+                <option value="vodafone_cash">فودافون كاش</option>
+                <option value="card">بطاقة ائتمان</option>
+              </select>
+            </div>
+            <button class="amazon-checkout-btn" onclick="placeOrder()">تأكيد الطلب</button>
+            <p style="font-size:0.75rem;color:#565959;margin-top:10px;text-align:center">الإجمالي: <strong>${formatPrice(total)}</strong> (شامل الشحن)</p>
+          </div>
+        </div>`;
+    }
+
+    function renderCartItem(item) {
+      return `
+        <div class="amazon-cart-item">
+          ${productImageHtml(item, "cart-product-img", "cart")}
+          <div class="amazon-cart-item-info">
+            <h3>${item.nameAr}</h3>
+            <div class="amazon-cart-item-brand">${item.brand} ${item.isWholesale ? '<span class="wholesale-tag-inline">جملة</span>' : primeBadgeHtml()}</div>
+            <div class="amazon-cart-price">${formatPrice(item.price)}</div>
+            ${deliveryBadgeHtml()}
+            <div class="amazon-qty-box">
+              <button onclick="changeQty(${item.id}, -1)">−</button>
+              <span>${item.quantity}</span>
+              <button onclick="changeQty(${item.id}, 1)">+</button>
+            </div>
+            <div class="amazon-cart-actions">
+              <button onclick="removeItem(${item.id})">حذف</button>
+              <button onclick="saveForLater(${item.id})">حفظ لوقت لاحق</button>
+            </div>
+          </div>
+          <div class="amazon-cart-subtotal">${formatPrice(item.price * item.quantity)}</div>
+        </div>`;
+    }
+
+    function changeQty(id, delta) {
+      const item = getCart().find(i => i.id === id);
+      if (item) { updateCartQuantity(id, item.quantity + delta); renderCart(getSession()); }
+    }
+
+    function removeItem(id) {
+      removeFromCart(id);
+      renderCart(getSession());
+      showToast("تم الحذف من السلة");
+    }
+
+    function saveForLater() { showToast("تم الحفظ لوقت لاحق"); }
+
+    function placeOrder() {
+      const session = getSession();
+      const cart = getCart();
+      if (!cart.length) return;
+      const address = document.getElementById("shippingAddress").value.trim();
+      const payment = document.getElementById("paymentMethod").value;
+      if (!address) return showToast("أدخل عنوان التوصيل", false);
+
+      const order = createOrder(session, cart, address, payment);
+      clearCart();
+
+      document.getElementById("mainContent").innerHTML = `
+        <div class="success-page">
+          <div class="success-icon">✅</div>
+          <h2>تم تأكيد طلبك!</h2>
+          <p>شكراً ${session.name.split(" ")[0]}، سيتم مراجعته قريباً</p>
+          <div class="order-number">رقم الطلب: ${order.id}</div>
+          <p style="color:#565959">الإجمالي: <strong style="color:#b12704">${formatPrice(order.total)}</strong></p>
+          <div style="margin-top:24px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+            <a href="orders.html?id=${order.id}" class="btn btn-amazon-cart" style="width:auto;padding:10px 30px">تتبع الطلب</a>
+            <a href="index.html" class="btn btn-amazon-secondary">متابعة التسوق</a>
+          </div>
+        </div>`;
+    }
+
+    function showToast(msg, ok = true) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = "toast show" + (ok ? " success" : "");
+      setTimeout(() => t.classList.remove("show"), 3000);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بيع معنا | EHHR.eg</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="amazon-body">
+  <div id="amazonHeader"></div>
+
+  <main class="sell-page">
+    <div class="sell-hero">
+      <h1>💼 بيع منتجاتك على EHHR.eg</h1>
+      <p>عندك منتجات وحابب تبيع؟ تواصل معنا وانضم كبائع معتمد</p>
+    </div>
+
+    <div class="sell-layout">
+      <div class="sell-info">
+        <h2>ليه تبيع معانا؟</h2>
+        <ul class="sell-benefits">
+          <li>✅ وصول لآلاف العملاء في مصر</li>
+          <li>✅ توصيل وشحن على حسابنا</li>
+          <li>✅ لوحة تحكم للموزعين</li>
+          <li>✅ دعم فني على مدار الساعة</li>
+          <li>✅ عمولة تنافسية</li>
+        </ul>
+
+        <div class="sell-contact-cards">
+          <a href="mailto:rmdanalmdthsam@gmail.com?subject=طلب%20بيع%20على%20EHHR" class="sell-contact-card">
+            <span>📧</span>
+            <div>
+              <strong>البريد الإلكتروني</strong>
+              <p>rmdanalmdthsam@gmail.com</p>
+            </div>
+          </a>
+          <a href="tel:+201000000000" class="sell-contact-card">
+            <span>📞</span>
+            <div>
+              <strong>اتصل بنا</strong>
+              <p>01000000000</p>
+            </div>
+          </a>
+          <a href="https://wa.me/201000000000?text=مرحباً،%20عايز%20أبيع%20على%20EHHR" target="_blank" rel="noopener" class="sell-contact-card whatsapp">
+            <span>💬</span>
+            <div>
+              <strong>واتساب</strong>
+              <p>تواصل مباشر وسريع</p>
+            </div>
+          </a>
+        </div>
+      </div>
+
+      <div class="sell-form-box">
+        <h2>📝 سجّل اهتمامك</h2>
+        <p style="color:#565959;font-size:0.88rem;margin-bottom:16px">املأ النموذج وهنتواصل معاك في أقرب وقت</p>
+
+        <form id="sellerForm">
+          <div class="login-error" id="sellError"></div>
+
+          <div class="form-group">
+            <label for="sellerName">الاسم الكامل *</label>
+            <input type="text" id="sellerName" required placeholder="اسمك">
+          </div>
+          <div class="form-group">
+            <label for="sellerPhone">رقم الهاتف *</label>
+            <input type="tel" id="sellerPhone" required placeholder="01xxxxxxxxx">
+          </div>
+          <div class="form-group">
+            <label for="sellerEmail">البريد الإلكتروني</label>
+            <input type="email" id="sellerEmail" placeholder="example@gmail.com">
+          </div>
+          <div class="form-group">
+            <label for="sellerCategory">نوع المنتجات *</label>
+            <select id="sellerCategory" required>
+              <option value="">اختر الفئة</option>
+              <option value="fashion">أزياء وموضة</option>
+              <option value="electronics">إلكترونيات</option>
+              <option value="home">أجهزة منزلية</option>
+              <option value="beauty">جمال وعناية</option>
+              <option value="food">بقالة وأغذية</option>
+              <option value="other">أخرى</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sellerMessage">رسالتك *</label>
+            <textarea id="sellerMessage" rows="4" required placeholder="احكيلنا عن منتجاتك وإزاي نقدر نتعاون..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-amazon-cart login-btn">إرسال الطلب</button>
+        </form>
+
+        <div id="sellSuccess" style="display:none" class="sell-success">
+          <div style="font-size:3rem;margin-bottom:12px">✅</div>
+          <h3>تم إرسال طلبك!</h3>
+          <p>هنتواصل معاك على <strong id="confirmPhone"></strong> في أقرب وقت</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="amazonFooter"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/amazon-ui.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      injectAmazonLayout("sell");
+      initAmazonHeader();
+    });
+
+    document.getElementById("sellerForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const data = {
+        name: document.getElementById("sellerName").value.trim(),
+        phone: document.getElementById("sellerPhone").value.trim(),
+        email: document.getElementById("sellerEmail").value.trim(),
+        category: document.getElementById("sellerCategory").value,
+        message: document.getElementById("sellerMessage").value.trim(),
+        createdAt: new Date().toISOString()
+      };
+
+      if (!data.name || !data.phone || !data.category || !data.message) {
+        const err = document.getElementById("sellError");
+        err.textContent = "❌ يرجى ملء جميع الحقول المطلوبة";
+        err.classList.add("show");
+        return;
+      }
+
+      saveSellerInquiry(data);
+      document.getElementById("sellerForm").style.display = "none";
+      document.getElementById("sellSuccess").style.display = "block";
+      document.getElementById("confirmPhone").textContent = data.phone;
+    });
+  </script>
+</body>
+</html>

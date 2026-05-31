@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تسجيل الدخول | EHHR.eg</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="login-page">
+    <a href="index.html" class="amazon-logo">
+      <span class="amazon-logo-text">EHHR<span class="amazon-dot">.eg</span></span>
+      <svg class="amazon-smile" viewBox="0 0 100 12"><path d="M5 5 Q50 18 95 5" stroke="#FF9900" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+    </a>
+
+    <div class="login-container login-container-wide">
+      <h1 id="loginTitle">تسجيل الدخول</h1>
+
+      <div class="login-tabs login-tabs-3">
+        <button type="button" class="login-tab active" id="tabCustomer" onclick="switchTab('customer')">عميل</button>
+        <button type="button" class="login-tab" id="tabWholesale" onclick="switchTab('wholesale')">📦 جملة</button>
+        <button type="button" class="login-tab" id="tabDistributor" onclick="switchTab('distributor')">موزع</button>
+      </div>
+
+      <form class="login-form" id="customerForm">
+        <div class="login-error" id="customerError"></div>
+        <div class="form-group">
+          <label for="username">اسم المستخدم</label>
+          <input type="text" id="username" placeholder="ahmed.hassan" autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="password">كلمة المرور</label>
+          <input type="password" id="password" autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-amazon-cart login-btn">تسجيل الدخول</button>
+      </form>
+
+      <form class="login-form" id="wholesaleForm" style="display:none">
+        <div class="login-error" id="wholesaleError"></div>
+        <div class="distributor-security-note wholesale-note">📦 دخول معتمدي الجملة فقط — <a href="wholesale.html" style="color:#007185">اطلب اشتراك</a></div>
+        <div class="form-group">
+          <label for="wsUsername">اسم المستخدم</label>
+          <input type="text" id="wsUsername" placeholder="wholesale.demo" autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="wsPassword">كلمة المرور</label>
+          <input type="password" id="wsPassword" autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-amazon-cart login-btn">دخول قسم الجملة</button>
+        <p style="text-align:center;margin-top:14px;font-size:0.82rem;color:#565959">
+          مش معتمد؟ <a href="wholesale.html" style="color:#007185">أرسل طلب جملة</a>
+        </p>
+      </form>
+
+      <form class="login-form" id="distributorForm" style="display:none">
+        <div class="login-error" id="distributorError"></div>
+        <div class="distributor-security-note">🔒 منطقة محمية — للموزعين المعتمدين فقط</div>
+        <div class="form-group">
+          <label for="distEmail">البريد الإلكتروني</label>
+          <input type="email" id="distEmail" placeholder="example@gmail.com" autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label for="distPassword">كلمة المرور</label>
+          <input type="password" id="distPassword" autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-dark login-btn">دخول لوحة الموزع</button>
+      </form>
+
+      <div class="demo-accounts" id="demoAccounts">
+        <h4>حسابات تجريبية:</h4>
+        <div class="demo-account" onclick="fillCustomerLogin('ahmed.hassan', 'Ahmed@2024')">
+          <div><strong>أحمد حسن</strong> — عميل<div style="color:#565959;font-size:0.78rem">ahmed.hassan / Ahmed@2024</div></div>
+          <span class="role">عميل</span>
+        </div>
+        <div class="demo-account" onclick="fillWholesaleLogin('wholesale.demo', 'Wholesale@123')">
+          <div><strong>محمد تجاري</strong> — جملة<div style="color:#565959;font-size:0.78rem">wholesale.demo / Wholesale@123</div></div>
+          <span class="role" style="background:#232f3e;color:#fff">جملة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="login-footer-links">
+      <a href="index.html">← العودة إلى EHHR.eg</a>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("type") === "distributor") switchTab("distributor");
+      if (params.get("type") === "wholesale") switchTab("wholesale");
+      if (params.get("expired") === "1") { switchTab("distributor"); showError("distributor", "⏰ انتهت الجلسة"); }
+      if (params.get("denied") === "1") { switchTab("distributor"); showError("distributor", "🚫 البريد غير مصرح"); }
+      const session = getSession();
+      if (session) redirectUser(session);
+    });
+
+    function switchTab(tab) {
+      ["customer", "wholesale", "distributor"].forEach(t => {
+        document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("active", tab === t);
+        const form = document.getElementById(t + "Form");
+        if (form) form.style.display = tab === t ? "block" : "none";
+      });
+      document.getElementById("demoAccounts").style.display = tab === "customer" || tab === "wholesale" ? "block" : "none";
+      const titles = { customer: "تسجيل الدخول", wholesale: "دخول الجملة", distributor: "دخول الموزع" };
+      document.getElementById("loginTitle").textContent = titles[tab];
+    }
+
+    function fillCustomerLogin(u, p) {
+      switchTab("customer");
+      document.getElementById("username").value = u;
+      document.getElementById("password").value = p;
+    }
+
+    function fillWholesaleLogin(u, p) {
+      switchTab("wholesale");
+      document.getElementById("wsUsername").value = u;
+      document.getElementById("wsPassword").value = p;
+    }
+
+    function showError(form, msg) {
+      const ids = { customer: "customerError", wholesale: "wholesaleError", distributor: "distributorError" };
+      const el = document.getElementById(ids[form]);
+      el.textContent = msg;
+      el.classList.add("show");
+    }
+
+    document.getElementById("customerForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const u = document.getElementById("username").value.trim();
+      const p = document.getElementById("password").value;
+      if (!u || !p) return showError("customer", "❌ أدخل اسم المستخدم وكلمة المرور");
+      const user = USERS.find(x => x.username === u && x.password === p && x.role === "customer");
+      if (user) { setSession(user); redirectUser(user); }
+      else showError("customer", "❌ بيانات غير صحيحة");
+    });
+
+    document.getElementById("wholesaleForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const u = document.getElementById("wsUsername").value.trim();
+      const p = document.getElementById("wsPassword").value;
+      if (!u || !p) return showError("wholesale", "❌ أدخل اسم المستخدم وكلمة المرور");
+      const user = loginWholesale(u, p);
+      if (user) redirectUser(user);
+      else showError("wholesale", "❌ حساب غير معتمد — اطلب اشتراك من صفحة الجملة");
+    });
+
+    document.getElementById("distributorForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const email = document.getElementById("distEmail").value.trim();
+      const p = document.getElementById("distPassword").value;
+      if (!email || !p) return showError("distributor", "❌ أدخل البريد وكلمة المرور");
+      const user = loginDistributor(email, p);
+      if (user) window.location.href = "distributor.html";
+      else showError("distributor", "❌ بيانات غير صحيحة");
+    });
+
+    function redirectUser(user) {
+      const redirect = new URLSearchParams(window.location.search).get("redirect");
+      if (user.role === "distributor") window.location.href = "distributor.html";
+      else if (user.role === "wholesale") window.location.href = redirect || "wholesale.html";
+      else window.location.href = redirect || "index.html";
+    }
+  </script>
+</body>
+</html>

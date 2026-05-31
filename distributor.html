@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة الموزع | EHHR.eg</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="amazon-body">
+  <div id="amazonHeader"></div>
+
+  <main class="container">
+    <div class="distributor-header">
+      <div>
+        <h1>📋 لوحة تأكيد الطلبات</h1>
+        <p style="opacity:0.9;margin-top:5px">إدارة وتأكيد طلبات العملاء</p>
+        <div class="live-indicator" id="liveIndicator">🟢 تحديث تلقائي — الطلبات تظهر فوراً</div>
+      </div>
+      <div class="distributor-stats">
+        <div class="stat-box">
+          <div class="number" id="pendingCount">0</div>
+          <div class="label">في الانتظار</div>
+        </div>
+        <div class="stat-box">
+          <div class="number" id="confirmedCount">0</div>
+          <div class="label">مؤكدة</div>
+        </div>
+        <div class="stat-box">
+          <div class="number" id="totalSales">0</div>
+          <div class="label">إجمالي المبيعات</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="orders-filter">
+      <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">الكل</button>
+      <button class="filter-btn" data-filter="pending" onclick="setFilter('pending')">⏳ في الانتظار</button>
+      <button class="filter-btn" data-filter="confirmed" onclick="setFilter('confirmed')">✅ مؤكدة</button>
+      <button class="filter-btn" data-filter="cancelled" onclick="setFilter('cancelled')">❌ ملغية</button>
+    </div>
+
+    <div id="ordersList"></div>
+
+    <div class="distributor-emails-panel" id="wholesalePanel" style="display:none">
+      <h3>📦 طلبات اشتراك الجملة</h3>
+      <p style="color:#565959;margin-bottom:15px;font-size:0.88rem">راجع الطلبات ووافق — هيتولد username و password تلقائياً</p>
+      <div id="wholesaleRequestsList"></div>
+    </div>
+
+    <div class="distributor-emails-panel" id="sellersPanel" style="display:none">
+      <h3>💼 طلبات البائعين (يريدون البيع معنا)</h3>
+      <div id="sellersList"></div>
+    </div>
+
+    <div class="distributor-emails-panel" id="emailsPanel" style="display:none">
+      <h3>📧 إدارة بريد الموزعين المعتمدين</h3>
+      <p style="color:#565959;margin-bottom:15px">يمكنك إضافة بريد إلكتروني جديد للموزعين — كلمة المرور موحدة لجميع الموزعين</p>
+      <div class="email-add-form">
+        <input type="email" id="newDistributorEmail" placeholder="example@gmail.com">
+        <button class="btn btn-orange" onclick="addEmail()">+ إضافة بريد</button>
+      </div>
+      <ul class="email-list" id="emailList"></ul>
+    </div>
+  </main>
+
+  <div id="amazonFooter"></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/amazon-ui.js"></script>
+  <script>
+    let currentFilter = "pending";
+    let distributorSession = null;
+    let knownOrderIds = new Set();
+
+    document.addEventListener("DOMContentLoaded", () => {
+      injectAmazonLayout("distributor");
+      initAmazonHeader();
+      distributorSession = requireAuth(["distributor"]);
+      if (!distributorSession) return;
+      if (distributorSession.isAdmin || distributorSession.email?.toLowerCase() === MAIN_DISTRIBUTOR_EMAIL.toLowerCase()) {
+        document.getElementById("emailsPanel").style.display = "block";
+        document.getElementById("sellersPanel").style.display = "block";
+        document.getElementById("wholesalePanel").style.display = "block";
+        renderEmailList();
+        renderSellerInquiries();
+        renderWholesaleRequests();
+      }
+
+      document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.filter === "pending");
+      });
+
+      syncKnownOrders();
+      renderOrders();
+      startOrderWatcher();
+    });
+
+    function syncKnownOrders() {
+      knownOrderIds = new Set(getOrders().map(o => o.id));
+    }
+
+    function startOrderWatcher() {
+      setInterval(checkForNewOrders, 2000);
+
+      window.addEventListener("storage", e => {
+        if (e.key === STORAGE_KEYS.ORDERS) checkForNewOrders(true);
+      });
+
+      window.addEventListener("orders-updated", () => checkForNewOrders(true));
+    }
+
+    function checkForNewOrders(fromEvent) {
+      const orders = getOrders();
+      const newPending = orders.filter(o => !knownOrderIds.has(o.id) && o.status === "pending");
+
+      if (newPending.length > 0) {
+        newPending.forEach(o => knownOrderIds.add(o.id));
+        currentFilter = "pending";
+        document.querySelectorAll(".filter-btn").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.filter === "pending");
+        });
+        renderOrders();
+
+        newPending.forEach(o => {
+          showToast(`🔔 طلب جديد! ${o.id} — ${o.customerName} — ${formatPrice(o.total)}`, true);
+          setTimeout(() => highlightNewOrder(o.id), 100);
+        });
+
+        playNotificationSound();
+        document.title = `(${newPending.length}) طلب جديد | El Mohandes Hussam Ramadan`;
+        flashLiveIndicator();
+      } else if (fromEvent) {
+        renderOrders();
+      }
+    }
+
+    function highlightNewOrder(orderId) {
+      const card = document.querySelector(`[data-order-id="${orderId}"]`);
+      if (card) {
+        card.classList.add("new-order");
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        setTimeout(() => card.classList.remove("new-order"), 5000);
+      }
+    }
+
+    function playNotificationSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [0, 0.15].forEach(delay => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.frequency.value = 880;
+          gain.gain.value = 0.15;
+          osc.start(ctx.currentTime + delay);
+          osc.stop(ctx.currentTime + delay + 0.12);
+        });
+      } catch (_) {}
+    }
+
+    function flashLiveIndicator() {
+      const el = document.getElementById("liveIndicator");
+      el.classList.add("flash");
+      setTimeout(() => el.classList.remove("flash"), 2000);
+    }
+
+    function renderEmailList() {
+      const emails = getAllowedDistributorEmails();
+      const list = document.getElementById("emailList");
+      list.innerHTML = emails.map(email => `
+        <li>
+          <span>${email}${email.toLowerCase() === MAIN_DISTRIBUTOR_EMAIL.toLowerCase() ? ' <small>(رئيسي)</small>' : ''}</span>
+          ${email.toLowerCase() !== MAIN_DISTRIBUTOR_EMAIL.toLowerCase() ? `
+            <button class="btn btn-danger btn-sm" onclick="removeEmail('${email}')">حذف</button>
+          ` : ''}
+        </li>
+      `).join("");
+    }
+
+    function renderWholesaleRequests() {
+      const requests = getWholesaleRequests();
+      const container = document.getElementById("wholesaleRequestsList");
+      const pending = requests.filter(r => r.status === "pending");
+      const done = requests.filter(r => r.status !== "pending");
+
+      if (!requests.length) {
+        container.innerHTML = `<p style="color:#565959;padding:12px">لا توجد طلبات جملة</p>`;
+        return;
+      }
+
+      container.innerHTML = `
+        ${pending.length ? `<h4 style="margin:12px 0;color:#856404">⏳ في الانتظار (${pending.length})</h4>` : ""}
+        ${pending.map(r => wholesaleRequestCard(r, true)).join("")}
+        ${done.length ? `<h4 style="margin:20px 0 12px;color:#565959">سابقاً (${done.length})</h4>` : ""}
+        ${done.map(r => wholesaleRequestCard(r, false)).join("")}
+      `;
+    }
+
+    function wholesaleRequestCard(r, showActions) {
+      const statusLabels = {
+        pending: "⏳ قيد المراجعة",
+        approved: "✅ تمت الموافقة",
+        rejected: "❌ مرفوض"
+      };
+      return `
+        <div class="order-card" style="margin-bottom:12px">
+          <div class="order-card-header">
+            <div>
+              <strong>${r.businessName || r.name}</strong>
+              <span class="order-date"> · ${formatDate(r.createdAt)}</span>
+            </div>
+            <span class="order-status status-${r.status === 'approved' ? 'confirmed' : r.status === 'rejected' ? 'cancelled' : 'pending'}">${statusLabels[r.status]}</span>
+          </div>
+          <div class="order-card-body" style="padding:14px">
+            <p>👤 ${r.name} · 📞 <a href="tel:${r.phone}" style="color:#007185">${r.phone}</a>${r.email ? ` · 📧 ${r.email}` : ""}</p>
+            ${r.address ? `<p>📍 ${r.address}</p>` : ""}
+            <p style="margin-top:8px">💬 ${r.message}</p>
+            ${r.status === "approved" && r.credentials ? `
+              <div style="background:#d4edda;padding:12px;border-radius:6px;margin-top:12px">
+                <strong>🔑 بيانات الدخول:</strong><br>
+                المستخدم: <code>${r.credentials.username}</code><br>
+                كلمة المرور: <code>${r.credentials.password}</code>
+                <p style="font-size:0.8rem;margin-top:6px;color:#155724">أرسلها للعميل على ${r.phone}</p>
+              </div>
+            ` : ""}
+            ${r.status === "rejected" ? `<p style="color:#721c24;margin-top:8px">${r.rejectReason || ""}</p>` : ""}
+            ${showActions ? `
+              <div class="order-actions" style="margin-top:12px">
+                <button class="btn btn-success" onclick="approveWholesale('${r.id}')">✓ موافقة وإنشاء حساب</button>
+                <button class="btn btn-danger" onclick="rejectWholesale('${r.id}')">✗ رفض</button>
+              </div>
+            ` : ""}
+          </div>
+        </div>`;
+    }
+
+    function approveWholesale(id) {
+      const result = approveWholesaleRequest(id);
+      if (result.ok) {
+        showToast(`✓ تمت الموافقة — ${result.credentials.username}`, true);
+        alert(`🔑 بيانات الدخول:\n\nالمستخدم: ${result.credentials.username}\nكلمة المرور: ${result.credentials.password}\n\nأرسلها للعميل!`);
+        renderWholesaleRequests();
+      }
+    }
+
+    function rejectWholesale(id) {
+      const reason = prompt("سبب الرفض (اختياري):");
+      if (reason === null) return;
+      rejectWholesaleRequest(id, reason);
+      showToast("تم رفض الطلب", false);
+      renderWholesaleRequests();
+    }
+
+    function renderSellerInquiries() {
+      const inquiries = getSellerInquiries();
+      const container = document.getElementById("sellersList");
+      if (!inquiries.length) {
+        container.innerHTML = `<p style="color:#565959;padding:12px">لا توجد طلبات بائعين بعد</p>`;
+        return;
+      }
+      const catLabels = { fashion: "أزياء", electronics: "إلكترونيات", home: "منزلية", beauty: "جمال", food: "بقالة", other: "أخرى" };
+      container.innerHTML = inquiries.map(s => `
+        <div class="order-card" style="margin-bottom:12px">
+          <div class="order-card-header">
+            <strong>${s.name}</strong>
+            <span class="order-date">${formatDate(s.createdAt)}</span>
+          </div>
+          <div class="order-card-body" style="padding:14px">
+            <p>📞 <a href="tel:${s.phone}" style="color:#007185">${s.phone}</a>
+            ${s.email ? ` · 📧 ${s.email}` : ""}</p>
+            <p>📦 ${catLabels[s.category] || s.category}</p>
+            <p style="margin-top:8px">${s.message}</p>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function addEmail() {
+      const input = document.getElementById("newDistributorEmail");
+      const result = addDistributorEmail(input.value);
+      if (result.ok) {
+        input.value = "";
+        renderEmailList();
+        showToast(`✓ تم إضافة ${result.email}`, true);
+      } else if (result.error === "exists") {
+        showToast("البريد مسجل بالفعل", false);
+      } else {
+        showToast("بريد إلكتروني غير صالح", false);
+      }
+    }
+
+    function removeEmail(email) {
+      if (!confirm(`حذف ${email} من قائمة الموزعين؟`)) return;
+      const result = removeDistributorEmail(email);
+      if (result.ok) {
+        renderEmailList();
+        showToast("تم حذف البريد", true);
+      } else {
+        showToast("لا يمكن حذف هذا البريد", false);
+      }
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.filter === filter);
+      });
+      renderOrders();
+    }
+
+    function renderOrders() {
+      let orders = getOrders();
+
+      // تحديث الإحصائيات
+      const pending = orders.filter(o => o.status === "pending").length;
+      const confirmed = orders.filter(o => o.status === "confirmed").length;
+      const totalSales = orders
+        .filter(o => o.status === "confirmed" || o.status === "delivered")
+        .reduce((sum, o) => sum + o.total, 0);
+
+      document.getElementById("pendingCount").textContent = pending;
+      document.getElementById("confirmedCount").textContent = confirmed;
+      document.getElementById("totalSales").textContent = formatPrice(totalSales);
+
+      // فلترة
+      if (currentFilter !== "all") {
+        orders = orders.filter(o => o.status === currentFilter);
+      }
+
+      const container = document.getElementById("ordersList");
+
+      if (orders.length === 0) {
+        container.innerHTML = `
+          <div style="text-align:center;padding:60px;background:white;border-radius:8px">
+            <div style="font-size:4rem;margin-bottom:20px">📭</div>
+            <h3>لا توجد طلبات</h3>
+            <p style="color:#565959;margin-top:10px">لا توجد طلبات ${currentFilter === 'pending' ? 'في انتظار التأكيد' : 'بهذه الحالة'}</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = orders.map(order => renderOrderCard(order)).join("");
+    }
+
+    function renderOrderCard(order) {
+      const status = getOrderStatusLabel(order.status);
+      const paymentLabels = {
+        cash_on_delivery: "💵 الدفع عند الاستلام",
+        vodafone_cash: "📱 فودافون كاش",
+        card: "💳 بطاقة ائتمان"
+      };
+
+      return `
+        <div class="order-card ${order.status === 'pending' ? 'order-pending' : ''}" data-order-id="${order.id}">
+          <div class="order-card-header">
+            <div>
+              <span class="order-id">${order.id}</span>
+              ${order.orderType === "wholesale" ? '<span class="wholesale-tag-inline">جملة</span>' : ""}
+              <span class="order-date"> • ${formatDate(order.createdAt)}</span>
+            </div>
+            <span class="order-status ${status.class}">${status.text}</span>
+          </div>
+          <div class="order-card-body">
+            <div class="customer-info">
+              <div class="customer-info-item">
+                <strong>👤 اسم العميل</strong>
+                ${order.customerName}
+              </div>
+              <div class="customer-info-item">
+                <strong>📞 الهاتف</strong>
+                <a href="tel:${order.customerPhone}" style="color:#007185">${order.customerPhone}</a>
+              </div>
+              <div class="customer-info-item">
+                <strong>📧 البريد</strong>
+                ${order.customerEmail}
+              </div>
+              <div class="customer-info-item">
+                <strong>📍 عنوان التوصيل</strong>
+                ${order.shippingAddress}
+              </div>
+              <div class="customer-info-item">
+                <strong>💳 طريقة الدفع</strong>
+                ${paymentLabels[order.paymentMethod] || order.paymentMethod}
+              </div>
+            </div>
+
+            <div class="order-items">
+              <h4 style="margin-bottom:10px">📦 المنتجات (${order.items.length})</h4>
+              ${order.items.map(item => `
+                <div class="order-item">
+                  <div>
+                    <div class="order-item-name">${item.name}</div>
+                    <div class="order-item-qty">${item.brand} × ${item.quantity}</div>
+                  </div>
+                  <div class="order-item-price">${formatPrice(item.price * item.quantity)}</div>
+                </div>
+              `).join("")}
+            </div>
+
+            <div class="order-total">
+              <span>الإجمالي (شامل الشحن ${order.shipping === 0 ? 'مجاني' : formatPrice(order.shipping)})</span>
+              <span style="color:#b12704">${formatPrice(order.total)}</span>
+            </div>
+
+            ${order.status === "pending" ? `
+              <div class="order-notes">
+                <label><strong>ملاحظات للعميل (اختياري):</strong></label>
+                <textarea id="notes-${order.id}" placeholder="مثال: سيتم التوصيل خلال 2-3 أيام عمل..."></textarea>
+              </div>
+              <div class="order-actions">
+                <button class="btn btn-success" onclick="confirmOrder('${order.id}')">
+                  ✓ تأكيد الطلب
+                </button>
+                <button class="btn btn-danger" onclick="cancelOrder('${order.id}')">
+                  ✗ رفض الطلب
+                </button>
+              </div>
+            ` : order.status === "confirmed" ? `
+              <div style="background:#d4edda;padding:15px;border-radius:8px;margin-top:10px">
+                <strong>✓ تم التأكيد</strong> بواسطة ${order.confirmedBy || 'الموزع'}
+                <br><small>${order.confirmedAt ? formatDate(order.confirmedAt) : ''}</small>
+                ${order.distributorNotes ? `<p style="margin-top:8px">📝 ${order.distributorNotes}</p>` : ''}
+              </div>
+              <div class="order-actions" style="margin-top:15px">
+                <button class="btn btn-dark" onclick="markShipped('${order.id}')">🚚 تم الشحن</button>
+                <button class="btn btn-outline" onclick="markDelivered('${order.id}')">📦 تم التسليم</button>
+              </div>
+            ` : order.status === "cancelled" ? `
+              <div style="background:#f8d7da;padding:15px;border-radius:8px">
+                <strong>❌ تم إلغاء الطلب</strong>
+                ${order.distributorNotes ? `<p style="margin-top:8px">📝 ${order.distributorNotes}</p>` : ''}
+              </div>
+            ` : `
+              <div style="background:#d1ecf1;padding:15px;border-radius:8px">
+                <strong>📦 ${getOrderStatusLabel(order.status).text}</strong>
+                ${order.distributorNotes ? `<p style="margin-top:8px">📝 ${order.distributorNotes}</p>` : ''}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function confirmOrder(orderId) {
+      const notes = document.getElementById(`notes-${orderId}`)?.value || "تم التأكيد - سيتم التوصيل خلال 2-3 أيام عمل";
+      updateOrderStatus(orderId, "confirmed", distributorSession.id, distributorSession.name, notes);
+      showToast(`✓ تم تأكيد الطلب ${orderId}`, true);
+      renderOrders();
+    }
+
+    function cancelOrder(orderId) {
+      const reason = prompt("سبب إلغاء الطلب (اختياري):");
+      if (reason === null) return;
+      updateOrderStatus(orderId, "cancelled", distributorSession.id, distributorSession.name, reason || "تم إلغاء الطلب");
+      showToast(`تم إلغاء الطلب ${orderId}`, false);
+      renderOrders();
+    }
+
+    function markShipped(orderId) {
+      updateOrderStatus(orderId, "shipped", distributorSession.id, distributorSession.name, "تم شحن الطلب");
+      showToast("🚚 تم تحديث حالة الطلب: تم الشحن", true);
+      renderOrders();
+    }
+
+    function markDelivered(orderId) {
+      updateOrderStatus(orderId, "delivered", distributorSession.id, distributorSession.name, "تم تسليم الطلب للعميل");
+      showToast("📦 تم تحديث حالة الطلب: تم التسليم", true);
+      renderOrders();
+    }
+
+    function logout() {
+      clearSession();
+      window.location.href = "login.html";
+    }
+
+    function showToast(message, success = true) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.className = "toast show" + (success ? " success" : "");
+      setTimeout(() => toast.classList.remove("show"), 3000);
+    }
+  </script>
+</body>
+</html>
